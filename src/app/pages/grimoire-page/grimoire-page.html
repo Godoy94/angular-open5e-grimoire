@@ -1,0 +1,369 @@
+<main class="page">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Open5e API · SRD e conteúdo aberto</p>
+      <h1>Grimório e bestiário de RPG</h1>
+      <p class="hero__text">
+        Explore magias, monstros e classes, filtre por nível, escola ou nível de desafio (ND) e monte seu grimório
+        pessoal salvo no navegador.
+      </p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Seções do grimório">
+      <button type="button" class="tab" role="tab" [attr.aria-selected]="tab() === 'spells'" (click)="setTab('spells')">✨ Magias</button>
+      <button type="button" class="tab" role="tab" [attr.aria-selected]="tab() === 'monsters'" (click)="setTab('monsters')">🐉 Monstros</button>
+      <button type="button" class="tab" role="tab" [attr.aria-selected]="tab() === 'classes'" (click)="setTab('classes')">🛡️ Classes</button>
+    </div>
+  </section>
+
+  @if (tab() === 'spells') {
+    <section class="panel" aria-label="Filtros de magias">
+      <div class="filters__row">
+        <label class="field field--grow">
+          Buscar magia
+          <input type="search" [formControl]="spellSearch" placeholder="Nome em inglês, ex.: fireball, shield" autocomplete="off" />
+        </label>
+        <label class="field">
+          Nível
+          <select [formControl]="spellLevel">
+            <option value="">Todos os níveis</option>
+            @for (l of levels; track l) {
+              <option [value]="l">{{ spellLevelLabel(l) }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          Escola
+          <select [formControl]="spellSchool">
+            <option value="">Todas as escolas</option>
+            @for (s of schools; track s) {
+              <option [value]="s">{{ schoolName(s) }}</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="btn btn--ghost" (click)="clearSpellFilters()">Limpar filtros</button>
+      </div>
+    </section>
+
+    @if (spellsLoading()) {
+      <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><p>Carregando magias…</p></div>
+    } @else if (spellsError()) {
+      <div class="state state--error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <p>Não foi possível carregar as magias.</p>
+        <button type="button" class="btn btn--primary" (click)="loadSpells(spellPage())">Tentar novamente</button>
+      </div>
+    } @else {
+      <div class="layout">
+        <section class="panel list" aria-label="Lista de magias">
+          <div class="list__head">
+            <h2>Magias</h2>
+            <span class="muted">{{ spellCount() }} encontradas · página {{ spellPage() }} de {{ spellPages() }}</span>
+          </div>
+          <ul class="cards">
+            @for (s of spells(); track s.slug) {
+              <li class="card" [class.card--active]="selectedSpell()?.slug === s.slug">
+                <button type="button" class="card__main" (click)="selectSpell(s)" [attr.aria-pressed]="selectedSpell()?.slug === s.slug">
+                  <strong>{{ s.name }}</strong>
+                  <small>{{ spellLevelLabel(s.level_int) }} · {{ schoolName(s.school) }}</small>
+                  <small class="muted">{{ s.dnd_class }}</small>
+                </button>
+                <button
+                  type="button"
+                  class="star"
+                  [attr.aria-pressed]="saved('spell', s.slug)"
+                  [attr.aria-label]="(saved('spell', s.slug) ? 'Remover do grimório: ' : 'Salvar no grimório: ') + s.name"
+                  (click)="toggleSpell(s)"
+                >
+                  {{ saved('spell', s.slug) ? '★' : '☆' }}
+                </button>
+              </li>
+            } @empty {
+              <li class="muted">Nenhuma magia corresponde aos filtros.</li>
+            }
+          </ul>
+          <div class="pager">
+            <button type="button" class="btn" (click)="loadSpells(spellPage() - 1)" [disabled]="spellPage() <= 1">← Anterior</button>
+            <button type="button" class="btn" (click)="loadSpells(spellPage() + 1)" [disabled]="spellPage() >= spellPages()">Próxima →</button>
+          </div>
+        </section>
+
+        <aside class="panel detail" aria-label="Ficha da magia">
+          @if (selectedSpell(); as s) {
+            <div class="detail__head">
+              <div>
+                <p class="eyebrow">{{ spellLevelLabel(s.level_int) }} · {{ schoolName(s.school) }}</p>
+                <h2>{{ s.name }}</h2>
+              </div>
+              <button type="button" class="btn btn--small" [class.btn--saved]="saved('spell', s.slug)" (click)="toggleSpell(s)">
+                {{ saved('spell', s.slug) ? '★ No grimório' : '☆ Salvar no grimório' }}
+              </button>
+            </div>
+            <dl class="facts">
+              <div><dt>Tempo de conjuração</dt><dd>{{ s.casting_time || '—' }}</dd></div>
+              <div><dt>Alcance</dt><dd>{{ s.range || '—' }}</dd></div>
+              <div><dt>Componentes</dt><dd>{{ s.components || '—' }}{{ s.material ? ' (' + s.material + ')' : '' }}</dd></div>
+              <div><dt>Duração</dt><dd>{{ s.duration || '—' }}</dd></div>
+              <div><dt>Concentração</dt><dd>{{ isConcentration(s) ? 'Sim' : 'Não' }}</dd></div>
+              <div><dt>Ritual</dt><dd>{{ isRitual(s) ? 'Sim' : 'Não' }}</dd></div>
+              <div class="facts--wide"><dt>Classes</dt><dd>{{ s.dnd_class || '—' }}</dd></div>
+            </dl>
+            <div class="desc">
+              @for (p of paragraphs(s.desc); track $index) {
+                <p>{{ p }}</p>
+              }
+              @if (s.higher_level) {
+                <p><strong>Em níveis superiores.</strong> {{ s.higher_level }}</p>
+              }
+            </div>
+            @if (s.document__title) {
+              <p class="muted small">Fonte: {{ s.document__title }}</p>
+            }
+          } @else {
+            <p class="muted">Selecione uma magia para ver a ficha.</p>
+          }
+        </aside>
+      </div>
+    }
+  }
+
+  @if (tab() === 'monsters') {
+    <section class="panel" aria-label="Filtros de monstros">
+      <div class="filters__row">
+        <label class="field field--grow">
+          Buscar monstro
+          <input type="search" [formControl]="monsterSearch" placeholder="Nome em inglês, ex.: dragon, goblin" autocomplete="off" />
+        </label>
+        <label class="field">
+          Nível de desafio (ND)
+          <select [formControl]="monsterCr">
+            <option value="">Todos os ND</option>
+            @for (cr of challengeRatings; track cr) {
+              <option [value]="cr">ND {{ cr }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          Tipo
+          <select [formControl]="monsterType">
+            <option value="">Todos os tipos</option>
+            @for (t of monsterTypes; track t) {
+              <option [value]="t">{{ typeName(t) }}</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="btn btn--ghost" (click)="clearMonsterFilters()">Limpar filtros</button>
+      </div>
+    </section>
+
+    @if (monstersLoading()) {
+      <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><p>Carregando monstros…</p></div>
+    } @else if (monstersError()) {
+      <div class="state state--error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <p>Não foi possível carregar os monstros.</p>
+        <button type="button" class="btn btn--primary" (click)="loadMonsters(monsterPage())">Tentar novamente</button>
+      </div>
+    } @else {
+      <div class="layout">
+        <section class="panel list" aria-label="Lista de monstros">
+          <div class="list__head">
+            <h2>Monstros</h2>
+            <span class="muted">{{ monsterCount() }} encontrados · página {{ monsterPage() }} de {{ monsterPages() }}</span>
+          </div>
+          <ul class="cards">
+            @for (m of monsters(); track m.slug) {
+              <li class="card" [class.card--active]="selectedMonster()?.slug === m.slug">
+                <button type="button" class="card__main" (click)="selectMonster(m)" [attr.aria-pressed]="selectedMonster()?.slug === m.slug">
+                  <strong>{{ m.name }}</strong>
+                  <small>ND {{ challengeLabel(m) }} · {{ sizeName(m.size) }} {{ typeName(m.type) }}</small>
+                  <small class="muted">CA {{ m.armor_class ?? '—' }} · PV {{ m.hit_points ?? '—' }}</small>
+                </button>
+                <button
+                  type="button"
+                  class="star"
+                  [attr.aria-pressed]="saved('monster', m.slug)"
+                  [attr.aria-label]="(saved('monster', m.slug) ? 'Remover do grimório: ' : 'Salvar no grimório: ') + m.name"
+                  (click)="toggleMonster(m)"
+                >
+                  {{ saved('monster', m.slug) ? '★' : '☆' }}
+                </button>
+              </li>
+            } @empty {
+              <li class="muted">Nenhum monstro corresponde aos filtros.</li>
+            }
+          </ul>
+          <div class="pager">
+            <button type="button" class="btn" (click)="loadMonsters(monsterPage() - 1)" [disabled]="monsterPage() <= 1">← Anterior</button>
+            <button type="button" class="btn" (click)="loadMonsters(monsterPage() + 1)" [disabled]="monsterPage() >= monsterPages()">Próxima →</button>
+          </div>
+        </section>
+
+        <aside class="panel detail" aria-label="Ficha do monstro">
+          @if (selectedMonster(); as m) {
+            <div class="detail__head">
+              <div>
+                <p class="eyebrow">ND {{ challengeLabel(m) }} · {{ sizeName(m.size) }} {{ typeName(m.type) }}</p>
+                <h2>{{ m.name }}</h2>
+                <p class="muted">{{ alignmentName(m.alignment) }}</p>
+              </div>
+              <button type="button" class="btn btn--small" [class.btn--saved]="saved('monster', m.slug)" (click)="toggleMonster(m)">
+                {{ saved('monster', m.slug) ? '★ No grimório' : '☆ Salvar no grimório' }}
+              </button>
+            </div>
+            <dl class="facts">
+              <div><dt>Classe de armadura</dt><dd>{{ m.armor_class ?? '—' }} {{ m.armor_desc ? '(' + m.armor_desc + ')' : '' }}</dd></div>
+              <div><dt>Pontos de vida</dt><dd>{{ m.hit_points ?? '—' }} {{ m.hit_dice ? '(' + m.hit_dice + ')' : '' }}</dd></div>
+              <div class="facts--wide"><dt>Deslocamento</dt><dd>{{ formatSpeed(m.speed) }}</dd></div>
+            </dl>
+            <div class="abilities">
+              @for (a of abilities(m); track a.key) {
+                <div class="ability">
+                  <span>{{ a.label }}</span>
+                  <strong>{{ a.score ?? '—' }}</strong>
+                  <small>{{ abilityModifier(a.score) }}</small>
+                </div>
+              }
+            </div>
+            <dl class="facts facts--lines">
+              @if (skills(m)) {
+                <div class="facts--wide"><dt>Perícias</dt><dd>{{ skills(m) }}</dd></div>
+              }
+              @if (m.damage_resistances) {
+                <div class="facts--wide"><dt>Resistências</dt><dd>{{ m.damage_resistances }}</dd></div>
+              }
+              @if (m.damage_immunities) {
+                <div class="facts--wide"><dt>Imunidades a dano</dt><dd>{{ m.damage_immunities }}</dd></div>
+              }
+              @if (m.condition_immunities) {
+                <div class="facts--wide"><dt>Imunidades a condição</dt><dd>{{ m.condition_immunities }}</dd></div>
+              }
+              @if (m.senses) {
+                <div class="facts--wide"><dt>Sentidos</dt><dd>{{ m.senses }}</dd></div>
+              }
+              @if (m.languages) {
+                <div class="facts--wide"><dt>Idiomas</dt><dd>{{ m.languages }}</dd></div>
+              }
+            </dl>
+            @if (m.special_abilities?.length) {
+              <h3>Habilidades especiais</h3>
+              @for (a of m.special_abilities; track a.name) {
+                <p class="action"><strong>{{ a.name }}.</strong> {{ a.desc }}</p>
+              }
+            }
+            @if (m.actions?.length) {
+              <h3>Ações</h3>
+              @for (a of m.actions; track a.name) {
+                <p class="action"><strong>{{ a.name }}.</strong> {{ a.desc }}</p>
+              }
+            }
+            @if (m.legendary_actions?.length) {
+              <h3>Ações lendárias</h3>
+              @for (a of m.legendary_actions; track a.name) {
+                <p class="action"><strong>{{ a.name }}.</strong> {{ a.desc }}</p>
+              }
+            }
+            @if (m.document__title) {
+              <p class="muted small">Fonte: {{ m.document__title }}</p>
+            }
+          } @else {
+            <p class="muted">Selecione um monstro para ver a ficha.</p>
+          }
+        </aside>
+      </div>
+    }
+  }
+
+  @if (tab() === 'classes') {
+    <section class="panel" aria-label="Busca de classes">
+      <div class="filters__row">
+        <label class="field field--grow">
+          Buscar classe
+          <input type="search" [formControl]="classSearch" placeholder="Ex.: mago, wizard, bardo" autocomplete="off" />
+        </label>
+      </div>
+    </section>
+
+    @if (classesLoading()) {
+      <div class="state" role="status"><div class="spinner" aria-hidden="true"></div><p>Carregando classes…</p></div>
+    } @else if (classesError()) {
+      <div class="state state--error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <p>Não foi possível carregar as classes.</p>
+        <button type="button" class="btn btn--primary" (click)="loadClasses()">Tentar novamente</button>
+      </div>
+    } @else {
+      <div class="layout">
+        <section class="panel list" aria-label="Lista de classes">
+          <div class="list__head">
+            <h2>Classes</h2>
+            <span class="muted">{{ visibleClasses().length }} de {{ classes().length }}</span>
+          </div>
+          <ul class="cards">
+            @for (c of visibleClasses(); track c.slug) {
+              <li class="card" [class.card--active]="selectedClass()?.slug === c.slug">
+                <button type="button" class="card__main" (click)="selectClass(c)" [attr.aria-pressed]="selectedClass()?.slug === c.slug">
+                  <strong>{{ className(c.name) }}</strong>
+                  <small>Dado de vida {{ c.hit_dice || '—' }}</small>
+                  @if (c.spellcasting_ability) {
+                    <small class="muted">Conjuração: {{ abilityName(c.spellcasting_ability) }}</small>
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="star"
+                  [attr.aria-pressed]="saved('class', c.slug)"
+                  [attr.aria-label]="(saved('class', c.slug) ? 'Remover do grimório: ' : 'Salvar no grimório: ') + c.name"
+                  (click)="toggleClass(c)"
+                >
+                  {{ saved('class', c.slug) ? '★' : '☆' }}
+                </button>
+              </li>
+            } @empty {
+              <li class="muted">Nenhuma classe corresponde à busca.</li>
+            }
+          </ul>
+        </section>
+
+        <aside class="panel detail" aria-label="Ficha da classe">
+          @if (selectedClass(); as c) {
+            <div class="detail__head">
+              <div>
+                <p class="eyebrow">Classe · dado de vida {{ c.hit_dice || '—' }}</p>
+                <h2>{{ className(c.name) }}</h2>
+              </div>
+              <button type="button" class="btn btn--small" [class.btn--saved]="saved('class', c.slug)" (click)="toggleClass(c)">
+                {{ saved('class', c.slug) ? '★ No grimório' : '☆ Salvar no grimório' }}
+              </button>
+            </div>
+            <dl class="facts">
+              <div><dt>PV no 1º nível</dt><dd>{{ c.hp_at_1st_level || '—' }}</dd></div>
+              <div><dt>PV em níveis superiores</dt><dd>{{ c.hp_at_higher_levels || '—' }}</dd></div>
+              <div><dt>Armaduras</dt><dd>{{ c.prof_armor || '—' }}</dd></div>
+              <div><dt>Armas</dt><dd>{{ c.prof_weapons || '—' }}</dd></div>
+              <div><dt>Testes de resistência</dt><dd>{{ c.prof_saving_throws || '—' }}</dd></div>
+              <div><dt>Perícias</dt><dd>{{ c.prof_skills || '—' }}</dd></div>
+              @if (c.spellcasting_ability) {
+                <div><dt>Habilidade de conjuração</dt><dd>{{ abilityName(c.spellcasting_ability) }}</dd></div>
+              }
+            </dl>
+            @if (c.archetypes?.length) {
+              <h3>{{ c.subtypes_name || 'Arquétipos' }}</h3>
+              <p class="chips-inline">
+                @for (a of c.archetypes; track a.slug) {
+                  <span class="badge badge--soft">{{ a.name }}</span>
+                }
+              </p>
+            }
+            <div class="desc">
+              @for (p of paragraphs(c.desc); track $index) {
+                <p>{{ p }}</p>
+              }
+            </div>
+          } @else {
+            <p class="muted">Selecione uma classe para ver a ficha.</p>
+          }
+        </aside>
+      </div>
+    }
+  }
+</main>

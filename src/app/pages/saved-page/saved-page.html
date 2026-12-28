@@ -1,0 +1,45 @@
+<main class="page">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Salvo no navegador</p>
+      <h1>Meu grimório pessoal</h1>
+      <p class="hero__text">Magias, monstros e classes marcados com ★ ficam salvos em <code>localStorage</code>.</p>
+    </div>
+    @if (grimoire.count()) {
+      <button type="button" class="btn btn--danger" (click)="clear()">
+        {{ confirmClear() ? 'Confirmar limpeza' : 'Limpar grimório' }}
+      </button>
+    }
+  </section>
+
+  @if (!grimoire.count()) {
+    <div class="state">
+      <span aria-hidden="true">📖</span>
+      <p>Seu grimório pessoal ainda está vazio.</p>
+      <a class="btn btn--primary" routerLink="/">Explorar magias</a>
+    </div>
+  } @else {
+    @for (g of groups(); track g.kind) {
+      <section class="panel">
+        <h2>{{ g.label }}s ({{ g.items.length }})</h2>
+        @if (g.items.length) {
+          <ul class="fav-grid">
+            @for (e of g.items; track e.slug) {
+              <li class="fav-card">
+                <span class="fav-card__info">
+                  <strong>{{ e.name }}</strong>
+                  <small>{{ e.detail }}</small>
+                </span>
+                <button type="button" class="btn btn--small btn--danger" (click)="remove(e)" [attr.aria-label]="'Remover ' + e.name">
+                  Remover
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Nada salvo nesta categoria.</p>
+        }
+      </section>
+    }
+  }
+</main>
